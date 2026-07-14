@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, minimum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a2a4a">
+<title>Flappy Bird Ultimate</title>
+
+<!-- GameDistribution SDK -->
+<script>
+window["GD_OPTIONS"] = {
+    "gameId": "fac5ad4a8aea4bb9bc86ad315de2087d",
+    "onEvent": function(event) {
+        if (!event || !event.name) return;
+        console.log("[GD]", event.name, event);
+
+        switch (event.name) {
+            case "SDK_GAME_START":
+                window.gamePaused = false;
+                if (typeof Audio !== "undefined" && typeof Audio.resume === "function") {
+                    Audio.resume();
+                }
+                break;
+
+            case "SDK_GAME_PAUSE":
+                window.gamePaused = true;
+                break;
+
+            case "SDK_GDPR_TRACKING":
+                window.gdprTracking = false;
+                break;
+
+            case "SDK_GDPR_TARGETING":
+                window.gdprTargeting = false;
+                break;
+
+            case "SDK_REWARDED_WATCH_COMPLETE":
+                hideAdLoader();
+                if (window.pendingReward) {
+                    grantReward(window.pendingReward);
+                    window.pendingReward = null;
+                }
+                break;
+
+            case "SDK_REWARDED_WATCH_PARTIAL":
+            case "SDK_REWARDED_WATCH_ABORTED":
+                hideAdLoader();
+                window.pendingReward = null;
+                if (typeof UI !== "undefined") {
+                    UI.toast("Ad not completed", "warning");
+                }
+                break;
+
+            case "SDK_ERROR":
+                console.error("[GD] SDK error:", event);
+                hideAdLoader();
+                window.pendingReward = null;
+                break;
+        }
+    }
+};
+
+(function(d, s, id) {
+    var js;
+    var fjs = d.getElementsByTagName(s)[0];
+
+    if (d.getElementById(id)) return;
+
+    js = d.createElement(s);
+    js.id = id;
+    js.src = "https://html5.api.gamedistribution.com/main.min.js";
+    fjs.parentNode.insertBefore(js, fjs);
+}(document, "script", "gamedistribution-jssdk"));
+</script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Trebuchet MS','Segoe UI',Tahoma,sans-serif;touch-action:manipulation;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+#wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a2a4a 0%,#000 100%)}
+#container{position:relative;transition:transform 0.2s ease}
+canvas{display:block;border-radius:12px;cursor:pointer;box-shadow:0 0 60px rgba(78,192,202,0.4),0 0 120px rgba(78,192,202,0.2);background:linear-gradient(to bottom,#4ec0ca 0%,#ded895 100%)}
+.menu{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:340px;max-width:92%;background:linear-gradient(135deg,#ded895 0%,#fff8d6 100%);border:3px solid #8a5a1a;border-radius:20px;padding:22px;text-align:center;box-shadow:0 15px 50px rgba(0,0,0,0.6),inset 0 1px 0 rgba(255,255,255,0.6);z-index:20;animation:menuPop 0.4s cubic-bezier(0.175,0.885,0.32,1.275);max-height:90vh;overflow-y:auto}
+@keyframes menuPop{from{transform:translate(-50%,-50%) scale(0.3) rotate(-5deg);opacity:0}to{transform:translate(-50%,-50%) scale(1) rotate(0deg);opacity:1}}
+.menu.hidden{display:none}
+.menu h1{font-size:28px;color:#ffd93d;text-shadow:3px 3px 0 #8a5a1a,0 0 20px rgba(255,217,61,0.6);letter-spacing:3px;margin-bottom:8px}
+.menu h2{font-size:24px;color:#ff4444;text-shadow:2px 2px 0 #000;margin-bottom:12px;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.stats-box{background:linear-gradient(135deg,#c9b97a 0%,#b5a668 100%);border:2px solid #8a5a1a;border-radius:12px;padding:12px;margin:12px 0;color:#fff;text-shadow:1px 1px 0 #000;box-shadow:inset 0 2px 4px rgba(0,0,0,0.2)}
+.stat-row{display:flex;justify-content:space-between;align-items:center;margin:4px 0;font-size:13px;font-weight:bold}
+.stat-value{color:#ffd93d;font-size:20px;text-shadow:1px 1px 0 #000,0 0 6px rgba(255,217,61,0.8)}
+.currency-row{display:flex;justify-content:center;gap:8px;margin:10px 0}
+.currency{display:inline-flex;align-items:center;background:rgba(0,0,0,0.25);border-radius:16px;padding:5px 12px}
+.currency .coin-icon{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff4a3 0%,#ffd93d 50%,#c98a1a 100%);border:2px solid #8a5a1a;margin-right:6px;position:relative;animation:coinSpin 2s linear infinite}
+@keyframes coinSpin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(0.3)}}
+.currency .coin-icon::after{content:'$';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#8a5a1a;font-weight:bold;font-size:12px}
+.currency .amount{color:#ffd93d;font-size:16px;font-weight:bold;text-shadow:1px 1px 0 #000}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;padding:13px 16px;margin:7px 0;font-size:14px;font-weight:bold;color:#fff;border:2px solid rgba(0,0,0,0.3);border-radius:12px;cursor:pointer;font-family:inherit;transition:transform 0.15s cubic-bezier(0.175,0.885,0.32,1.275),box-shadow 0.15s ease,filter 0.15s ease;text-shadow:1px 1px 2px rgba(0,0,0,0.5);position:relative;overflow:hidden}
+.btn::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent);transition:left 0.5s}
+.btn:hover:not(:disabled)::before{left:100%}
+.btn:hover:not(:disabled){transform:translateY(-2px) scale(1.02);box-shadow:0 8px 20px rgba(0,0,0,0.4);filter:brightness(1.1)}
+.btn:active:not(:disabled){transform:translateY(0) scale(0.98)}
+.btn:disabled{opacity:0.5;cursor:not-allowed;filter:grayscale(0.5)}
+.btn-icon{margin-right:8px;font-size:18px}
+.btn-label{flex:1;text-align:left}
+.btn-sub{display:block;font-size:10px;opacity:0.85;font-weight:normal;margin-top:3px}
+.btn-play{background:linear-gradient(to bottom,#66dd66 0%,#33aa33 100%);border-color:#1a6b1a;font-size:18px;padding:16px}
+.btn-retry{background:linear-gradient(to bottom,#5ba0f0 0%,#2a60b2 100%);border-color:#1a4080}
+.btn-continue{background:linear-gradient(to bottom,#78e878 0%,#33aa33 100%);border-color:#1a6b1a}
+.btn-double{background:linear-gradient(to bottom,#ffdd55 0%,#e8a93a 100%);border-color:#8a5a1a;color:#4a2f00!important;text-shadow:1px 1px 0 rgba(255,255,255,0.5)!important}
+.btn-wheel{background:linear-gradient(to bottom,#c77dff 0%,#7b2cbf 100%);border-color:#5a189a}
+.btn-shop{background:linear-gradient(to bottom,#ff9558 0%,#d64a00 100%);border-color:#8a2f00}
+.btn-modes{background:linear-gradient(to bottom,#4cc9f0 0%,#4361ee 100%);border-color:#2a4090}
+.btn-awards{background:linear-gradient(to bottom,#ffd60a 0%,#e76f51 100%);border-color:#a04a2a}
+.btn-settings{background:linear-gradient(to bottom,#888 0%,#555 100%);border-color:#333}
+.btn-privacy{background:linear-gradient(to bottom,#555 0%,#333 100%);border-color:#222;font-size:11px;padding:8px;margin-top:12px}
+.btn-debug{background:linear-gradient(to bottom,#222 0%,#111 100%);border-color:#000;font-size:10px;padding:6px;margin-top:6px;color:#0f0;font-family:monospace}
+.btn-secondary{background:linear-gradient(to bottom,#aaa 0%,#777 100%);border-color:#555;font-size:12px;padding:10px}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{margin:4px 0;flex:1}
+.tabs{display:flex;gap:4px;margin-bottom:12px}
+.tab{flex:1;padding:8px;background:rgba(0,0,0,0.1);border-radius:8px;cursor:pointer;font-size:12px;font-weight:bold;color:#8a5a1a;text-align:center;border:2px solid transparent;transition:all 0.2s}
+.tab:hover{background:rgba(0,0,0,0.2)}
+.tab.active{background:rgba(255,217,61,0.3);border-color:#c98a1a}
+.mode-grid,.skin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;max-height:300px;overflow-y:auto}
+.mode-card,.skin-card{background:linear-gradient(135deg,#fff8d6 0%,#ffe8a8 100%);border:2px solid #8a5a1a;border-radius:10px;padding:10px;cursor:pointer;transition:transform 0.15s;text-align:center;position:relative}
+.mode-card:hover:not(.locked),.skin-card:hover:not(.locked){transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,0.3)}
+.mode-card.locked,.skin-card.locked{opacity:0.5;cursor:not-allowed;filter:grayscale(0.7)}
+.skin-card.owned{border-color:#33aa33}
+.skin-card.equipped{border-color:#ffd93d;box-shadow:0 0 12px rgba(255,217,61,0.6)}
+.mode-card .mode-icon,.skin-card .skin-icon{font-size:28px;margin-bottom:4px}
+.mode-card .mode-name,.skin-card .skin-name{font-size:13px;font-weight:bold;color:#8a5a1a}
+.mode-card .mode-desc{font-size:10px;color:#555;margin-top:2px}
+.mode-card .mode-unlock{font-size:10px;color:#c9184a;font-weight:bold;margin-top:3px}
+.skin-card .skin-price{font-size:11px;color:#c98a1a;margin-top:2px;font-weight:bold}
+.skin-card .skin-mult{font-size:9px;color:#33aa33;margin-top:2px}
+.skin-card.owned .skin-price{color:#33aa33}
+.skin-card .rarity{position:absolute;top:4px;right:4px;font-size:9px;padding:2px 5px;border-radius:4px;font-weight:bold}
+.rarity-common{background:#aaa;color:#fff}
+.rarity-rare{background:#4cc9f0;color:#fff}
+.rarity-epic{background:#c77dff;color:#fff}
+.rarity-legendary{background:#ffd93d;color:#4a2f00}
+.rarity-mythic{background:linear-gradient(135deg,#ff0080,#ff8c00);color:#fff}
+.ach-list{max-height:300px;overflow-y:auto;margin:8px 0}
+.ach-item{display:flex;align-items:center;padding:10px;margin-bottom:6px;background:rgba(255,255,255,0.4);border-radius:8px;border:2px solid #8a5a1a}
+.ach-item.unlocked{background:linear-gradient(135deg,#fff4a3 0%,#ffd93d 100%);border-color:#c98a1a}
+.ach-item.locked{opacity:0.5;filter:grayscale(0.8)}
+.ach-icon{font-size:28px;margin-right:10px}
+.ach-info{flex:1;text-align:left}
+.ach-name{font-size:13px;font-weight:bold;color:#8a5a1a}
+.ach-desc{font-size:10px;color:#555;margin-top:2px}
+.ach-reward{font-size:11px;color:#c98a1a;font-weight:bold;margin-top:2px}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:rgba(255,255,255,0.4);border-radius:8px;margin-bottom:6px;border:2px solid #8a5a1a}
+.setting-label{font-size:14px;color:#8a5a1a;font-weight:bold}
+.toggle{width:48px;height:26px;background:#ccc;border-radius:13px;position:relative;cursor:pointer;transition:background 0.2s}
+.toggle.active{background:#33aa33}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:left 0.2s;box-shadow:0 2px 4px rgba(0,0,0,0.3)}
+.toggle.active::after{left:25px}
+#toasts{position:absolute;top:20px;left:50%;transform:translateX(-50%);z-index:100;pointer-events:none;width:300px}
+.toast{background:linear-gradient(135deg,#333 0%,#555 100%);color:#fff;padding:12px 20px;border-radius:8px;margin-bottom:8px;font-size:13px;font-weight:bold;box-shadow:0 5px 15px rgba(0,0,0,0.5);border:2px solid #888;animation:toastSlide 3s ease-out forwards}
+.toast.success{background:linear-gradient(135deg,#33aa33 0%,#228822 100%);border-color:#1a6b1a}
+.toast.warning{background:linear-gradient(135deg,#ffaa33 0%,#dd7700 100%);border-color:#8a4500}
+.toast.error{background:linear-gradient(135deg,#dd3333 0%,#aa1111 100%);border-color:#770000}
+.toast.achievement{background:linear-gradient(135deg,#ffd93d 0%,#c98a1a 100%);border-color:#8a5a1a;color:#4a2f00}
+.toast.mystery{background:linear-gradient(135deg,#ff00ff 0%,#aa00aa 100%);border-color:#ff00ff;color:#fff}
+@keyframes toastSlide{0%{opacity:0;transform:translateY(-30px)}15%{opacity:1;transform:translateY(0)}85%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+#adLoading{position:fixed;inset:0;background:rgba(0,0,0,0.95);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:1000;color:#fff}
+#adLoading.show{display:flex}
+#adLoading .loader{width:60px;height:60px;border:5px solid rgba(255,217,61,0.2);border-top-color:#ffd93d;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#adLoading h3{font-size:22px;color:#ffd93d;margin-bottom:10px}
+#adLoading p{font-size:14px;opacity:0.9;margin-bottom:12px}
+#mysteryPopup{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:1001}
+#mysteryPopup.show{display:flex;animation:fadeIn 0.3s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.mystery-box{background:linear-gradient(135deg,#ffd93d,#ff8c00);border:4px solid #fff;border-radius:20px;padding:30px;text-align:center;max-width:320px;box-shadow:0 0 50px rgba(255,217,61,0.8);animation:boxPop 0.5s cubic-bezier(0.68,-0.55,0.27,1.55)}
+@keyframes boxPop{from{transform:scale(0) rotate(-180deg)}to{transform:scale(1) rotate(0)}}
+.mystery-box h2{color:#fff;font-size:24px;margin-bottom:15px;text-shadow:2px 2px 0 #8a5a1a}
+.mystery-box .reward-icon{font-size:64px;margin:15px 0;animation:bounce 1s infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.mystery-box .reward-text{color:#fff;font-size:18px;font-weight:bold;margin:10px 0;text-shadow:1px 1px 0 #000}
+.mystery-box .reward-desc{color:#fff8d6;font-size:14px;margin:10px 0}
+.mystery-box .btn-collect{background:linear-gradient(to bottom,#fff,#ffd93d);color:#8a5a1a;padding:12px 30px;border:3px solid #8a5a1a;border-radius:10px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:15px;box-shadow:0 5px 15px rgba(0,0,0,0.3);transition:transform 0.15s}
+.mystery-box .btn-collect:hover{transform:scale(1.05)}
+#privacyModal{position:fixed;inset:0;background:rgba(0,0,0,0.92);display:none;align-items:center;justify-content:center;z-index:2000;padding:20px}
+#privacyModal.show{display:flex}
+.privacy-container{background:linear-gradient(135deg,#fff8d6,#ded895);border:3px solid #8a5a1a;border-radius:20px;max-width:600px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.7);animation:menuPop 0.4s ease-out}
+.privacy-header{background:linear-gradient(135deg,#ffd93d,#ff8c00);padding:20px;border-radius:17px 17px 0 0;border-bottom:3px solid #8a5a1a;display:flex;align-items:center;justify-content:space-between}
+.privacy-header h1{color:#fff;font-size:24px;text-shadow:2px 2px 0 #8a5a1a;margin:0}
+.privacy-close{background:#ff4444;color:#fff;border:2px solid #fff;width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer;font-weight:bold;line-height:32px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.3);transition:transform 0.15s}
+.privacy-close:hover{transform:scale(1.1)}
+.privacy-content{padding:25px;overflow-y:auto;color:#5a3a1a;font-size:13px;line-height:1.6;flex:1}
+.privacy-content h2{color:#8a5a1a;font-size:18px;margin-top:20px;margin-bottom:10px;padding-bottom:5px;border-bottom:2px solid #c9b97a}
+.privacy-content h2:first-child{margin-top:0}
+.privacy-content p{margin-bottom:10px}
+.privacy-content ul{margin:10px 0 10px 20px}
+.privacy-content li{margin-bottom:5px}
+.privacy-content strong{color:#8a5a1a}
+.privacy-content a{color:#2a60b2;text-decoration:underline}
+.privacy-content .highlight-box{background:rgba(255,217,61,0.2);border-left:4px solid #ffd93d;padding:12px;margin:15px 0;border-radius:4px}
+.privacy-footer{padding:15px 25px;background:rgba(138,90,26,0.1);border-top:2px solid #c9b97a;border-radius:0 0 17px 17px;text-align:center;font-size:11px;color:#8a5a1a}
+.privacy-footer a{color:#2a60b2;text-decoration:underline;font-weight:bold}
+#cookieBanner{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(135deg,#2a2a4a,#1a1a3a);color:#fff;padding:15px 20px;display:none;align-items:center;justify-content:center;gap:15px;z-index:3000;border-top:3px solid #ffd93d;box-shadow:0 -5px 20px rgba(0,0,0,0.5);flex-wrap:wrap}
+#cookieBanner.show{display:flex}
+#cookieBanner p{font-size:13px;margin:0;flex:1;min-width:200px}
+#cookieBanner a{color:#ffd93d;text-decoration:underline}
+.cookie-btn{padding:8px 20px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:13px;transition:transform 0.15s}
+.cookie-btn:hover{transform:translateY(-2px)}
+.cookie-accept{background:linear-gradient(to bottom,#66dd66,#33aa33);color:#fff}
+.cookie-decline{background:linear-gradient(to bottom,#aaa,#777);color:#fff}
+#debug{position:fixed;top:5px;left:5px;color:#0f0;font-size:10px;font-family:monospace;background:rgba(0,0,0,0.8);padding:6px 10px;z-index:100;border-radius:4px;border:1px solid #333}
+#debug.warn{color:#fa0}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:rgba(0,0,0,0.05)}::-webkit-scrollbar-thumb{background:rgba(138,90,26,0.5);border-radius:3px}
+@media(max-width:480px){.menu{padding:16px}.menu h1{font-size:22px}.btn{font-size:13px;padding:11px}.privacy-content{padding:15px;font-size:12px}.privacy-header h1{font-size:20px}#cookieBanner{flex-direction:column;text-align:center}#cookieBanner p{min-width:100%}}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="container">
+<canvas id="game" width="400" height="600"></canvas>
+<div id="toasts"></div>
+<div id="adLoading"><div class="loader"></div><h3 id="loaderTitle">📺 Loading...</h3><p id="loaderMsg">Please wait</p></div>
+</div></div>
+
+<div id="mysteryPopup"><div class="mystery-box">
+<h2>🎁 MYSTERY BOX!</h2>
+<div class="reward-icon" id="mysteryIcon">🎁</div>
+<div class="reward-text" id="mysteryReward">Reward!</div>
+<div class="reward-desc" id="mysteryDesc">Description</div>
+<button class="btn-collect" onclick="MysteryBox.collect()">✨ COLLECT ✨</button>
+</div></div>
+
+<div id="cookieBanner">
+<p>🍪 We use cookies and local storage to save progress and show ads. By continuing, you agree to our <a href="#" onclick="PrivacyPolicy.show(); return false;">Privacy Policy</a>.</p>
+<button class="cookie-btn cookie-accept" onclick="PrivacyPolicy.acceptCookies()">Accept</button>
+<button class="cookie-btn cookie-decline" onclick="PrivacyPolicy.declineCookies()">Decline</button>
+</div>
+
+<div id="privacyModal">
+<div class="privacy-container">
+<div class="privacy-header"><h1>🔒 Privacy Policy</h1><button class="privacy-close" onclick="PrivacyPolicy.hide()">×</button></div>
+<div class="privacy-content">
+<p><strong>Last Updated:</strong> <span id="privacyDate"></span></p>
+<div class="highlight-box"><strong>Summary:</strong> This game stores progress locally and uses GameDistribution SDK for ads. No personal data is collected by us.</div>
+<h2>1. Introduction</h2><p>Welcome to Flappy Bird Ultimate. This policy explains how we handle information.</p>
+<h2>2. Information We Collect</h2>
+<h3>2.1 Local Storage Only</h3><p>All game data is stored <strong>only on your device</strong> via localStorage. No data is sent to our servers.</p>
+<h3>2.2 Third-Party (GameDistribution)</h3><p>The GD SDK may collect anonymized device info and analytics for ad serving. See <a href="https://gamedistribution.com/privacy" target="_blank" rel="noopener">GD Privacy Policy</a>.</p>
+<h2>3. Advertising</h2><p>We show interstitial and rewarded video ads via GameDistribution. You can opt out via browser settings or our cookie banner.</p>
+<h2>4. GDPR & Children's Privacy</h2><p>EU users have rights to access, erase, and restrict data processing. Use "Reset Progress" to delete local data. This game is not directed at children under 13.</p>
+<h2>5. Contact</h2><p>Questions? Contact: <a href="mailto:privacy@yourgamename.com">privacy@yourgamename.com</a>. <em>(Replace with your real email.)</em></p>
+<h2>6. Consent</h2><p>By playing, you consent to this policy. Withdraw consent by clearing browser data.</p>
+</div>
+<div class="privacy-footer"><p>Platform: <a href="https://gamedistribution.com/privacy" target="_blank" rel="noopener">GameDistribution Privacy</a></p></div>
+</div>
+</div>
+
+<div id="mainMenu" class="menu">
+<h1>FLAPPY BIRD</h1>
+<div style="font-size:11px;color:#ff00ff;font-weight:bold;margin-bottom:6px;">🎮 GameDistribution Edition</div>
+<div class="currency-row"><div class="currency"><span class="coin-icon"></span><span class="amount" id="mainCoins">0</span></div></div>
+<button class="btn btn-play" id="playBtn"><span class="btn-icon">▶</span><span class="btn-label">PLAY NOW<span class="btn-sub">Find rare Mystery Boxes!</span></span></button>
+<div class="btn-row"><button class="btn btn-modes" onclick="UI.show('modesMenu')"><span class="btn-icon">🎮</span><span class="btn-label">Modes</span></button><button class="btn btn-shop" onclick="Shop.show()"><span class="btn-icon">🛒</span><span class="btn-label">Shop</span></button></div>
+<div class="btn-row"><button class="btn btn-awards" onclick="UI.show('achMenu')"><span class="btn-icon">🏆</span><span class="btn-label">Awards</span></button><button class="btn btn-settings" onclick="UI.show('settingsMenu')"><span class="btn-icon">⚙️</span><span class="btn-label">Settings</span></button></div>
+<button class="btn btn-wheel" id="wheelBtn"><span class="btn-icon">🎡</span><span class="btn-label">Bonus Wheel<span class="btn-sub">Free coins every spin!</span></span></button>
+<div style="margin-top:12px;font-size:11px;color:#8a5a1a;">Best: <span id="mainBest">0</span> • Boxes: <span id="mainBoxes">0</span></div>
+<button class="btn btn-privacy" onclick="PrivacyPolicy.show()"><span class="btn-icon">🔒</span><span class="btn-label">Privacy Policy</span></button>
+<button class="btn btn-debug" id="openConsoleBtn">🛠️ Open GD Debug Console</button>
+</div>
+
+<div id="modesMenu" class="menu hidden"><h1>🎮 MODES</h1><div class="mode-grid" id="modeGrid"></div><button class="btn btn-secondary" onclick="UI.show('mainMenu')"><span class="btn-icon">←</span><span class="btn-label">Back</span></button></div>
+<div id="skinsMenu" class="menu hidden"><h1>🛒 SHOP</h1><div class="currency-row"><div class="currency"><span class="coin-icon"></span><span class="amount" id="skinCoins">0</span></div></div><div class="tabs"><div class="tab active" onclick="Shop.switchTab('all',this)">All</div><div class="tab" onclick="Shop.switchTab('owned',this)">Owned</div><div class="tab" onclick="Shop.switchTab('locked',this)">Shop</div></div><div class="skin-grid" id="skinGrid"></div><button class="btn btn-secondary" onclick="UI.show('mainMenu')"><span class="btn-icon">←</span><span class="btn-label">Back</span></button></div>
+<div id="achMenu" class="menu hidden"><h1>🏆 AWARDS</h1><div style="font-size:12px;color:#8a5a1a;margin-bottom:8px;">Unlocked: <span id="unlockedCount">0</span> / <span id="totalAchCount">0</span></div><div class="ach-list" id="achList"></div><button class="btn btn-secondary" onclick="UI.show('mainMenu')"><span class="btn-icon">←</span><span class="btn-label">Back</span></button></div>
+<div id="settingsMenu" class="menu hidden"><h1>⚙️ SETTINGS</h1><div class="setting-row"><span class="setting-label">🔊 Sound FX</span><div class="toggle active" id="tSfx" onclick="Settings.toggle('sfx')"></div></div><div class="setting-row"><span class="setting-label">✨ Particles</span><div class="toggle active" id="tPart" onclick="Settings.toggle('particles')"></div></div><button class="btn btn-secondary" onclick="UI.show('mainMenu')"><span class="btn-icon">←</span><span class="btn-label">Back</span></button><button class="btn btn-privacy" onclick="PrivacyPolicy.show()"><span class="btn-icon">🔒</span><span class="btn-label">Privacy Policy</span></button><button class="btn btn-settings" style="background:#aa3333;" onclick="Save.reset()"><span class="btn-icon">🗑️</span><span class="btn-label">Reset Progress</span></button></div>
+
+<div id="gameOverMenu" class="menu hidden">
+<h2>GAME OVER</h2>
+<div class="stats-box"><div class="stat-row"><span>Score</span><span class="stat-value" id="fScore">0</span></div><div class="stat-row"><span>Best</span><span class="stat-value" id="bScore">0</span></div><div class="stat-row"><span>Coins</span><span class="stat-value" id="fCoins">0</span></div></div>
+<button class="btn btn-continue" id="btnCont"><span class="btn-icon">▶</span><span class="btn-label">Watch Ad & Continue<span class="btn-sub">Revive your bird</span></span></button>
+<button class="btn btn-double" id="btnDouble"><span class="btn-icon">💰</span><span class="btn-label">Watch Ad x2 Coins<span class="btn-sub">Double earnings</span></span></button>
+<button class="btn btn-retry" id="btnRetry"><span class="btn-icon">↻</span><span class="btn-label">Retry</span></button>
+<button class="btn btn-secondary" id="btnMenu" onclick="Game.toMenu()"><span class="btn-icon">🏠</span><span class="btn-label">Main Menu</span></button>
+</div>
+
+<div id="debug">Loading...</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   PRIVACY & COOKIE CONSENT
+   ===================================================================== */
+const PrivacyPolicy = {
+    init() {
+        const d = document.getElementById('privacyDate');
+        if (d) d.textContent = new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' });
+        if (!localStorage.getItem('flappy_cookie_consent')) setTimeout(() => document.getElementById('cookieBanner').classList.add('show'), 1000);
+    },
+    show() { document.getElementById('privacyModal').classList.add('show'); },
+    hide() { document.getElementById('privacyModal').classList.remove('show'); },
+    acceptCookies() { localStorage.setItem('flappy_cookie_consent','accepted'); localStorage.setItem('flappy_cookie_date',new Date().toISOString()); document.getElementById('cookieBanner').classList.remove('show'); if(typeof UI!=='undefined')UI.toast('✓ Saved','success'); },
+    declineCookies() { localStorage.setItem('flappy_cookie_consent','declined'); localStorage.setItem('flappy_cookie_date',new Date().toISOString()); document.getElementById('cookieBanner').classList.remove('show'); if(typeof UI!=='undefined')UI.toast('Non-personalized ads','warning'); }
+};
+
+/* =====================================================================
+   GLOBAL STATE & AD SYSTEM
+   ===================================================================== */
+window.gamePaused = false;
+window.gdprTracking = true;
+window.gdprTargeting = true;
+window.pendingReward = null;
+let adTimer = null;
+let gdSdkReady = false;
+
+const sdkCheck = setInterval(() => {
+    if (typeof window.gdsdk !== 'undefined') { gdSdkReady = true; clearInterval(sdkCheck); updateDebug(); }
+}, 200);
+setTimeout(() => clearInterval(sdkCheck), 15000);
+
+function updateDebug() {
+    const d = document.getElementById('debug'); if (!d) return;
+    const hasSdk = typeof window.gdsdk !== 'undefined';
+    d.className = gdSdkReady ? '' : hasSdk ? 'warn' : 'error';
+    d.innerHTML = `${gdSdkReady?'✅':'⏳'} GD SDK | Boxes: ${typeof Save!=='undefined'&&Save.data?Save.data.boxesFound:0}`;
+}
+setInterval(updateDebug, 500);
+
+function showAdLoader(type) {
+    const el=document.getElementById('adLoading'),t=document.getElementById('loaderTitle'),m=document.getElementById('loaderMsg');
+    if(type==='continue'){t.textContent='📺 Revive Ad';m.textContent='Loading...';}
+    else if(type==='double'){t.textContent='📺 Coin Ad';m.textContent='Loading...';}
+    else{t.textContent='🎡 Bonus Wheel';m.textContent='Loading...';}
+    el.classList.add('show');
+}
+
+function hideAdLoader() {
+    document.getElementById('adLoading').classList.remove('show');
+    if(adTimer){clearTimeout(adTimer);adTimer=null;}
+}
+
+/* =====================================================================
+   INTERSTITIAL AD TRIGGER (mouseUp pattern from GD docs)
+   Shows midgame ad when user releases the button
+   ===================================================================== */
+function showInterstitialAd() {
+    if (typeof window.gdsdk !== 'undefined' && typeof window.gdsdk.showAd !== 'undefined') {
+        try {
+            console.log("[GD] Showing interstitial via mouseUp");
+            window.gdsdk.showAd()
+                .then(() => console.log("[GD] Interstitial finished"))
+                .catch(e => console.log("[GD] Interstitial error:", e));
+        } catch(e) {
+            console.error("[GD] showAd exception:", e);
+        }
+    } else {
+        console.warn("[GD] gdsdk.showAd not available");
+    }
+}
+
+/* =====================================================================
+   OPEN GD DEBUG CONSOLE
+   ===================================================================== */
+function openGDConsole() {
+    if (typeof window.gdsdk !== 'undefined' && typeof window.gdsdk.openConsole !== 'undefined') {
+        try {
+            console.log("[GD] Opening debug console...");
+            window.gdsdk.openConsole();
+        } catch(e) {
+            console.error("[GD] openConsole error:", e);
+            UI.toast('Debug console unavailable', 'warning');
+        }
+    } else {
+        console.warn("[GD] gdsdk.openConsole not available - SDK may not be loaded yet");
+        UI.toast('SDK not ready - try again in a few seconds', 'warning');
+    }
+}
+
+function watchAd(type) {
+    if (type === "continue" && Game.continueUsed) {
+        UI.toast("Already used!", "warning");
+        return;
+    }
+
+    if (type === "double" && (Game.coinsDoubled || Game.runCoins === 0)) {
+        UI.toast(Game.coinsDoubled ? "Already doubled!" : "No coins!", "warning");
+        return;
+    }
+
+    if (!window.gdsdk || typeof window.gdsdk.showAd !== "function") {
+        UI.toast("Ad SDK is not ready", "warning");
+        return;
+    }
+
+    window.pendingReward = type;
+    showAdLoader(type);
+
+    try {
+        window.gdsdk.showAd("rewarded").catch(function(error) {
+            console.error("[GD] Rewarded ad error:", error);
+            hideAdLoader();
+            window.pendingReward = null;
+            UI.toast("Ad unavailable. Try again later.", "warning");
+        });
+    } catch (error) {
+        console.error("[GD] Rewarded ad exception:", error);
+        hideAdLoader();
+        window.pendingReward = null;
+        UI.toast("Ad unavailable. Try again later.", "warning");
+    }
+}
+
+function grantReward(type) {
+    hideAdLoader();
+    switch(type){
+        case 'continue':Game.revive();UI.toast('🎉 Revived!','success');break;
+        case 'double':Game.doubleCoinsReward();UI.toast('💰 Doubled!','success');break;
+        case 'wheel':Game.spinWheel();break;
+    }
+}
+
+/* =====================================================================
+   ATTACH mouseUp LISTENERS TO BUTTONS (GD pattern)
+   ===================================================================== */
+function attachAdListeners() {
+    // Play button - show ad when starting new session (optional)
+    const playBtn = document.getElementById('playBtn');
+    if (playBtn) {
+        playBtn.addEventListener('mouseup', function() {
+            Game.play();
+        });
+        playBtn.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            Game.play();
+        }, { passive: false });
+    }
+
+    // Continue button (rewarded)
+    const btnCont = document.getElementById('btnCont');
+    if (btnCont) {
+        btnCont.addEventListener('mouseup', function() {
+            watchAd('continue');
+        });
+        btnCont.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            watchAd('continue');
+        }, { passive: false });
+    }
+
+    // Double Coins button (rewarded)
+    const btnDouble = document.getElementById('btnDouble');
+    if (btnDouble) {
+        btnDouble.addEventListener('mouseup', function() {
+            watchAd('double');
+        });
+        btnDouble.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            watchAd('double');
+        }, { passive: false });
+    }
+
+    // Retry button - show interstitial ad before restarting
+    const btnRetry = document.getElementById('btnRetry');
+    if (btnRetry) {
+        btnRetry.addEventListener('mouseup', function() {
+            showInterstitialAd(); // GD pattern: show ad on mouseUp
+            Game.retry();
+        });
+        btnRetry.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            showInterstitialAd();
+            Game.retry();
+        }, { passive: false });
+    }
+
+    // Bonus Wheel button (rewarded)
+    const wheelBtn = document.getElementById('wheelBtn');
+    if (wheelBtn) {
+        wheelBtn.addEventListener('mouseup', function() {
+            watchAd('wheel');
+        });
+        wheelBtn.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            watchAd('wheel');
+        }, { passive: false });
+    }
+
+    // Open GD Console button
+    const consoleBtn = document.getElementById('openConsoleBtn');
+    if (consoleBtn) {
+        consoleBtn.addEventListener('mouseup', function() {
+            openGDConsole();
+        });
+        consoleBtn.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            openGDConsole();
+        }, { passive: false });
+    }
+}
+
+/* =====================================================================
+   UTILITIES
+   ===================================================================== */
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function dist(x1,y1,x2,y2){return Math.hypot(x2-x1,y2-y1);}
+
+/* =====================================================================
+   SAVE SYSTEM
+   ===================================================================== */
+const Save={
+    key:'flappy_gd_v3',data:null,
+    defaults:{coins:0,best:0,games:0,deaths:0,totalFlaps:0,totalPipes:0,totalCoinsEarned:0,boxesFound:0,boxesOpened:0,skins:['classic'],equipped:'classic',achievements:{},settings:{sfx:true,particles:true}},
+    init(){try{const s=localStorage.getItem(this.key);this.data=s?JSON.parse(s):JSON.parse(JSON.stringify(this.defaults));for(const k in this.defaults)if(!(k in this.data))this.data[k]=this.defaults[k];}catch(e){this.data=JSON.parse(JSON.stringify(this.defaults));}this.refreshSettingsUI();},
+    save(){try{localStorage.setItem(this.key,JSON.stringify(this.data));}catch(e){}},
+    addCoins(n){this.data.coins+=n;this.data.totalCoinsEarned+=n;this.save();UI.updateCurrency();},
+    spendCoins(n){if(this.data.coins>=n){this.data.coins-=n;this.save();UI.updateCurrency();return true;}return false;},
+    updateBest(s){if(s>this.data.best){this.data.best=s;this.save();return true;}return false;},
+    trackGame(sc,co,pi,fl){this.data.games++;this.data.deaths++;this.data.totalFlaps+=fl;this.data.totalPipes+=pi;this.save();},
+    unlockSkin(id){if(!this.data.skins.includes(id)){this.data.skins.push(id);this.save();return true;}return false;},
+    equipSkin(id){if(this.data.skins.includes(id)){this.data.equipped=id;this.save();return true;}return false;},
+    unlockAchievement(id){if(!this.data.achievements[id]){this.data.achievements[id]={at:Date.now()};this.save();return true;}return false;},
+    foundBox(){this.data.boxesFound++;this.save();},
+    openedBox(){this.data.boxesOpened++;this.save();},
+    reset(){if(confirm('Reset all progress?')){this.data=JSON.parse(JSON.stringify(this.defaults));this.save();UI.toast('Reset!','warning');setTimeout(()=>location.reload(),800);}},
+    refreshSettingsUI(){const s=this.data.settings;document.getElementById('tSfx')?.classList.toggle('active',s.sfx);document.getElementById('tPart')?.classList.toggle('active',s.particles);}
+};
+
+/* =====================================================================
+   AUDIO SYSTEM
+   ===================================================================== */
+const Audio={
+    ctx:null,on:true,
+    init(){try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){this.on=false;}},
+    resume(){if(this.ctx?.state==='suspended')this.ctx.resume();},
+    tone(f,d,t='sine',v=0.2){if(!this.on||!Save.data.settings.sfx||!this.ctx)return;try{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,this.ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,this.ctx.currentTime+d);o.connect(g);g.connect(this.ctx.destination);o.start();o.stop(this.ctx.currentTime+d);}catch(e){}},
+    flap(){this.tone(600,0.06,'square',0.12);},
+    score(){this.tone(880,0.08,'sine',0.2);setTimeout(()=>this.tone(1320,0.1,'sine',0.2),60);},
+    coin(){this.tone(1568,0.06,'sine',0.25);setTimeout(()=>this.tone(2093,0.08,'sine',0.25),40);},
+    hit(){this.tone(120,0.15,'sawtooth',0.3);},
+    die(){this.tone(220,0.3,'triangle',0.2);},
+    revive(){this.tone(523,0.1,'sine',0.25);setTimeout(()=>this.tone(784,0.1,'sine',0.25),80);},
+    achievement(){this.tone(659,0.1,'square',0.2);setTimeout(()=>this.tone(880,0.1,'square',0.2),100);},
+    click(){this.tone(500,0.03,'square',0.1);},
+    mystery(){this.tone(440,0.1,'sine',0.3);setTimeout(()=>this.tone(880,0.15,'sine',0.35),200);},
+    boxOpen(){this.tone(523,0.1,'square',0.3);setTimeout(()=>this.tone(784,0.15,'triangle',0.35),160);}
+};
+
+/* =====================================================================
+   PARTICLE SYSTEM
+   ===================================================================== */
+class Particle{
+    constructor(x,y,vx,vy,o={}){this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.life=o.life||1;this.ml=this.life;this.decay=o.decay||0.02;this.size=o.size||3;this.color=o.color||'#fff';this.grav=o.grav||0.1;this.shape=o.shape||'circle';this.glow=o.glow||false;this.rot=0;this.rs=o.rs||0;}
+    update(){this.vy+=this.grav;this.vx*=0.98;this.vy*=0.98;this.x+=this.vx;this.y+=this.vy;this.rot+=this.rs;this.life-=this.decay;}
+    draw(ctx){if(this.life<=0)return;ctx.save();ctx.globalAlpha=Math.max(0,this.life/this.ml);ctx.translate(this.x,this.y);ctx.rotate(this.rot);if(this.glow){ctx.shadowBlur=15;ctx.shadowColor=this.color;}ctx.fillStyle=this.color;if(this.shape==='star'){let r=Math.PI/2*3,s=Math.PI/5;ctx.beginPath();ctx.moveTo(0,-this.size);for(let i=0;i<5;i++){ctx.lineTo(Math.cos(r)*this.size,Math.sin(r)*this.size);r+=s;ctx.lineTo(Math.cos(r)*this.size/2,Math.sin(r)*this.size/2);r+=s;}ctx.closePath();ctx.fill();}else{ctx.beginPath();ctx.arc(0,0,this.size,0,Math.PI*2);ctx.fill();}ctx.restore();}
+    dead(){return this.life<=0;}
+}
+const Particles={
+    list:[],
+    add(p){if(this.list.length<300&&Save.data.settings.particles)this.list.push(p);},
+    burst(x,y,o={}){const c=o.count||12,pw=o.power||4,col=o.color||'#fff',sh=o.shape||'circle',sz=o.size||3,gl=o.glow||false;for(let i=0;i<c;i++){const a=Math.random()*Math.PI*2,sp=Math.random()*pw+1;const pc=Array.isArray(col)?col[Math.floor(Math.random()*col.length)]:col;this.add(new Particle(x,y,Math.cos(a)*sp,Math.sin(a)*sp,{color:pc,shape:sh,size:sz*(0.5+Math.random()),life:o.life||1,decay:o.decay||0.025,grav:o.grav??0.15,glow:gl,rs:(Math.random()-0.5)*0.3}));}},
+    celebration(x,y){this.burst(x,y,{count:50,power:8,color:['#ffd93d','#ff4444','#66dd66','#5ba0f0','#c77dff'],shape:'star',size:4,glow:true,life:1.5,decay:0.015});},
+    mysteryBurst(x,y){this.burst(x,y,{count:40,power:6,color:['#ff00ff','#ff66ff','#ffaaff','#ffd93d'],shape:'star',size:5,glow:true,life:1.5,decay:0.02});},
+    update(){for(let i=this.list.length-1;i>=0;i--){this.list[i].update();if(this.list[i].dead())this.list.splice(i,1);}},
+    draw(ctx){for(const p of this.list)p.draw(ctx);},
+    clear(){this.list=[];}
+};
+
+/* =====================================================================
+   SKINS
+   ===================================================================== */
+const Skins={
+    classic:{id:'classic',name:'Classic',icon:'🐤',price:0,mult:1,rarity:'common',c:{b:'#ffd93d',bl:'#fff4a3',bd:'#e8a93a',w:'#e8a93a',be:'#ff8c1a'}},
+    red:{id:'red',name:'Red',icon:'🔴',price:100,mult:1.1,rarity:'common',c:{b:'#ff4444',bl:'#ff8888',bd:'#cc2222',w:'#cc2222',be:'#ff8800'}},
+    blue:{id:'blue',name:'Blue',icon:'🔵',price:150,mult:1.05,rarity:'common',c:{b:'#4488ff',bl:'#88bbff',bd:'#2255cc',w:'#2255cc',be:'#ffaa00'}},
+    green:{id:'green',name:'Green',icon:'🟢',price:200,mult:1.15,rarity:'rare',c:{b:'#44cc44',bl:'#88ff88',bd:'#228822',w:'#228822',be:'#ff8800'}},
+    pink:{id:'pink',name:'Pink',icon:'🌸',price:250,mult:1.1,rarity:'rare',c:{b:'#ff66cc',bl:'#ffaadd',bd:'#cc3399',w:'#cc3399',be:'#ffaa00'}},
+    purple:{id:'purple',name:'Purple',icon:'🔮',price:400,mult:1.25,rarity:'epic',c:{b:'#9933ff',bl:'#cc77ff',bd:'#6611cc',w:'#6611cc',be:'#ffaa00'}},
+    gold:{id:'gold',name:'Golden',icon:'⭐',price:800,mult:2,rarity:'legendary',c:{b:'#ffd700',bl:'#ffffaa',bd:'#cc9900',w:'#cc9900',be:'#ff6600'}},
+    rainbow:{id:'rainbow',name:'Rainbow',icon:'🌈',price:1500,mult:1.5,rarity:'legendary',special:'rainbow',c:{b:'#ff66ff',bl:'#ffaaff',bd:'#cc44cc',w:'#66ffff',be:'#ffff66'}},
+    ghost:{id:'ghost',name:'Ghost',icon:'👻',price:1000,mult:1.3,rarity:'epic',special:'ghost',c:{b:'#ffffff',bl:'#ffffff',bd:'#cccccc',w:'#dddddd',be:'#ffaaaa'}},
+    neon:{id:'neon',name:'Neon',icon:'💫',price:900,mult:1.3,rarity:'epic',special:'glow',c:{b:'#00ffff',bl:'#aaffff',bd:'#00aaaa',w:'#ff00ff',be:'#ffff00'}},
+    dragon:{id:'dragon',name:'Dragon',icon:'🐲',price:6000,mult:3,rarity:'mythic',special:'dragon',c:{b:'#00aa44',bl:'#44dd88',bd:'#006622',w:'#cc4400',be:'#ffaa00'}},
+    galaxy:{id:'galaxy',name:'Galaxy',icon:'🪐',price:10000,mult:5,rarity:'mythic',special:'galaxy',c:{b:'#4400aa',bl:'#8844ff',bd:'#220055',w:'#ff44ff',be:'#ffff00'}}
+};
+function getSkin(){return Skins[Save.data.equipped]||Skins.classic;}
+
+/* =====================================================================
+   MODES & ACHIEVEMENTS
+   ===================================================================== */
+const Modes={
+    classic:{id:'classic',name:'Classic',icon:'🐤',desc:'Normal',unlocked:true},
+    timeAttack:{id:'timeAttack',name:'Time Attack',icon:'⏱️',desc:'60s',unlockScore:5},
+    survival:{id:'survival',name:'Survival',icon:'💀',desc:'No coins',unlockScore:10},
+    zen:{id:'zen',name:'Zen',icon:'🌸',desc:'No pipes',unlockScore:5},
+    night:{id:'night',name:'Night',icon:'🌙',desc:'Dark',unlockScore:15},
+    speed:{id:'speed',name:'Speed',icon:'⚡',desc:'Fast',unlockScore:30}
+};
+const Achievements={
+    first_flight:{id:'first_flight',name:'First Flight',icon:'🐣',desc:'Play first game',reward:10,check:()=>Save.data.games>=1},
+    beginner:{id:'beginner',name:'Beginner',icon:'🎯',desc:'Score 5',reward:25,check:()=>Save.data.best>=5},
+    pro:{id:'pro',name:'Pro',icon:'🏆',desc:'Score 30',reward:150,check:()=>Save.data.best>=30},
+    master:{id:'master',name:'Master',icon:'👑',desc:'Score 50',reward:300,check:()=>Save.data.best>=50},
+    legend:{id:'legend',name:'Legend',icon:'🌟',desc:'Score 100',reward:1000,check:()=>Save.data.best>=100},
+    rich:{id:'rich',name:'Rich',icon:'💎',desc:'1000 coins',reward:250,check:()=>Save.data.totalCoinsEarned>=1000},
+    tycoon:{id:'tycoon',name:'Tycoon',icon:'💵',desc:'5000 coins',reward:750,check:()=>Save.data.totalCoinsEarned>=5000},
+    collector:{id:'collector',name:'Collector',icon:'🎨',desc:'Own 5 skins',reward:300,check:()=>Save.data.skins.length>=5},
+    completionist:{id:'completionist',name:'Completionist',icon:'✨',desc:'All skins',reward:5000,check:()=>Save.data.skins.length>=Object.keys(Skins).length},
+    box_hunter:{id:'box_hunter',name:'Box Hunter',icon:'🎁',desc:'Find 5 boxes',reward:200,check:()=>Save.data.boxesFound>=5},
+    box_master:{id:'box_master',name:'Box Master',icon:'📦',desc:'Find 20 boxes',reward:1000,check:()=>Save.data.boxesFound>=20},
+    lucky_star:{id:'lucky_star',name:'Lucky Star',icon:'🌠',desc:'Skin from box',reward:500,check:()=>Save.data.boxesOpened>=1}
+};
+const AchMgr={
+    check(){for(const id in Achievements){const a=Achievements[id];if(!Save.data.achievements[id]&&a.check())this.unlock(id);}},
+    unlock(id){const a=Achievements[id];if(!a||Save.data.achievements[id])return;Save.unlockAchievement(id);UI.toast(`🏆 ${a.name}! +${a.reward}`,'achievement');Audio.achievement();Save.addCoins(a.reward);Particles.celebration(200,300);},
+    count(){return Object.keys(Save.data.achievements).length;},
+    total(){return Object.keys(Achievements).length;}
+};
+
+/* =====================================================================
+   MYSTERY BOX
+   ===================================================================== */
+const MysteryBox={
+    spawnChance:0.005,currentReward:null,
+    getReward(){
+        const r=Math.random();
+        if(r<0.001){const s=Object.values(Skins).filter(s=>s.rarity==='mythic');const sk=s[Math.floor(Math.random()*s.length)];return{type:'skin',skin:sk,icon:sk.icon,name:`${sk.name} Skin`,desc:`MYTHIC! ${sk.mult}x`,rarity:'mythic'};}
+        if(r<0.051){const s=Object.values(Skins).filter(s=>s.rarity==='legendary');const sk=s[Math.floor(Math.random()*s.length)];return{type:'skin',skin:sk,icon:sk.icon,name:`${sk.name} Skin`,desc:`LEGENDARY! ${sk.mult}x`,rarity:'legendary'};}
+        if(r<0.201){const s=Object.values(Skins).filter(s=>s.rarity==='epic');const sk=s[Math.floor(Math.random()*s.length)];return{type:'skin',skin:sk,icon:sk.icon,name:`${sk.name} Skin`,desc:`EPIC! ${sk.mult}x`,rarity:'epic'};}
+        if(r<0.501){const g=Math.floor(Math.random()*20)+5;return{type:'gems',amount:g,icon:'💎',name:`${g} Gems`,desc:'Premium!',rarity:'rare'};}
+        const c=Math.floor(Math.random()*400)+100;return{type:'coins',amount:c,icon:'🪙',name:`${c} Coins`,desc:'Cha-ching!',rarity:'common'};
+    },
+    show(reward){
+        this.currentReward=reward;
+        document.getElementById('mysteryIcon').textContent=reward.icon;
+        document.getElementById('mysteryReward').textContent=reward.name;
+        document.getElementById('mysteryDesc').textContent=reward.desc;
+        const box=document.querySelector('.mystery-box');
+        if(reward.rarity==='mythic')box.style.background='linear-gradient(135deg,#ff0080,#ff8c00)';
+        else if(reward.rarity==='legendary')box.style.background='linear-gradient(135deg,#ffd93d,#ff8c00)';
+        else if(reward.rarity==='epic')box.style.background='linear-gradient(135deg,#c77dff,#7b2cbf)';
+        else if(reward.rarity==='rare')box.style.background='linear-gradient(135deg,#4cc9f0,#4361ee)';
+        else box.style.background='linear-gradient(135deg,#66dd66,#33aa33)';
+        document.getElementById('mysteryPopup').classList.add('show');
+        Audio.mystery();
+        if(Game.state==='play')Game.pausedByPopup=true;
+    },
+    collect(){
+        if(!this.currentReward)return;const r=this.currentReward;
+        if(r.type==='coins'){Save.addCoins(r.amount);UI.toast(`+${r.amount} coins!`,'success');}
+        else if(r.type==='gems'){UI.toast(`+${r.amount} gems!`,'success');}
+        else if(r.type==='skin'){if(Save.data.skins.includes(r.skin.id)){Save.addCoins(r.skin.price||500);UI.toast(`Owned! +${r.skin.price||500}`,'warning');}else{Save.unlockSkin(r.skin.id);UI.toast(`🎉 NEW: ${r.skin.name}!`,'mystery');Particles.celebration(200,300);}}
+        Save.openedBox();AchMgr.check();
+        document.getElementById('mysteryPopup').classList.remove('show');
+        this.currentReward=null;Game.pausedByPopup=false;
+    }
+};
+
+/* =====================================================================
+   UI MANAGER
+   ===================================================================== */
+const UI={
+    current:null,
+    show(id){document.querySelectorAll('.menu').forEach(m=>m.classList.add('hidden'));const m=document.getElementById(id);if(m){m.classList.remove('hidden');this.current=id;this.refresh(id);Audio.click();}},
+    hide(){document.querySelectorAll('.menu').forEach(m=>m.classList.add('hidden'));this.current=null;},
+    refresh(id){switch(id){case'mainMenu':this.refreshMain();break;case'modesMenu':this.renderModes();break;case'skinsMenu':Shop.render();break;case'achMenu':this.renderAch();break;case'settingsMenu':Save.refreshSettingsUI();break;}},
+    refreshMain(){this.updateCurrency();document.getElementById('mainBest').textContent=Save.data.best;document.getElementById('mainBoxes').textContent=Save.data.boxesFound;},
+    updateCurrency(){const c=Save.data.coins;['mainCoins','skinCoins'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=c;});},
+    renderModes(){const g=document.getElementById('modeGrid');g.innerHTML='';for(const id in Modes){const m=Modes[id],u=m.unlocked||Save.data.best>=(m.unlockScore||0);const d=document.createElement('div');d.className='mode-card'+(u?'':' locked');d.innerHTML=`<div class="mode-icon">${m.icon}</div><div class="mode-name">${m.name}</div><div class="mode-desc">${m.desc}</div>${u?'':`<div class="mode-unlock">🔒 Score ${m.unlockScore}+</div>`}`;if(u)d.onclick=()=>{Game.mode=id;Game.start();};g.appendChild(d);}},
+    renderAch(){const l=document.getElementById('achList');l.innerHTML='';document.getElementById('unlockedCount').textContent=AchMgr.count();document.getElementById('totalAchCount').textContent=AchMgr.total();for(const id in Achievements){const a=Achievements[id],u=!!Save.data.achievements[id];const d=document.createElement('div');d.className='ach-item '+(u?'unlocked':'locked');d.innerHTML=`<div class="ach-icon">${u?a.icon:'🔒'}</div><div class="ach-info"><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div><div class="ach-reward">+${a.reward} 🪙</div></div>`;l.appendChild(d);}},
+    refreshGameOver(){
+        document.getElementById('fScore').textContent=Game.score;
+        document.getElementById('bScore').textContent=Save.data.best;
+        document.getElementById('fCoins').textContent=Game.runCoins;
+        const bc=document.getElementById('btnCont');
+        bc.disabled=Game.continueUsed;
+        bc.innerHTML=Game.continueUsed?'<span class="btn-icon">✓</span><span class="btn-label">Already Used</span>':'<span class="btn-icon">▶</span><span class="btn-label">Watch Ad & Continue<span class="btn-sub">Revive your bird</span></span>';
+        const bd=document.getElementById('btnDouble');
+        if(Game.coinsDoubled){bd.disabled=true;bd.innerHTML='<span class="btn-icon">✓</span><span class="btn-label">Already Doubled</span>';}
+        else if(Game.runCoins===0){bd.disabled=true;bd.innerHTML='<span class="btn-icon">💰</span><span class="btn-label">No Coins</span>';}
+        else{bd.disabled=false;bd.innerHTML='<span class="btn-icon">💰</span><span class="btn-label">Watch Ad x2 Coins<span class="btn-sub">Double earnings</span></span>';}
+    },
+    toast(msg, type='default'){const c=document.getElementById('toasts');const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;c.appendChild(t);setTimeout(()=>{if(t.parentNode)t.remove();},3000);}
+};
+
+/* =====================================================================
+   SHOP & SETTINGS
+   ===================================================================== */
+const Shop={
+    filter:'all',
+    show(){UI.show('skinsMenu');this.render();},
+    switchTab(t,el){this.filter=t;document.querySelectorAll('#skinsMenu .tab').forEach(x=>x.classList.remove('active'));el.classList.add('active');this.render();},
+    render(){
+        const g=document.getElementById('skinGrid');g.innerHTML='';
+        document.getElementById('skinCoins').textContent=Save.data.coins;
+        let l=Object.values(Skins);
+        if(this.filter==='owned')l=l.filter(s=>Save.data.skins.includes(s.id));
+        else if(this.filter==='locked')l=l.filter(s=>!Save.data.skins.includes(s.id));
+        l.sort((a,b)=>{const ae=Save.data.equipped===a.id,be=Save.data.equipped===b.id;if(ae!==be)return ae?-1:1;const ao=Save.data.skins.includes(a.id),bo=Save.data.skins.includes(b.id);if(ao!==bo)return ao?-1:1;return a.price-b.price;});
+        for(const s of l){const o=Save.data.skins.includes(s.id),e=Save.data.equipped===s.id;const d=document.createElement('div');d.className='skin-card'+(o?' owned':' locked')+(e?' equipped':'');d.innerHTML=`<span class="rarity rarity-${s.rarity}">${s.rarity}</span><div class="skin-icon">${s.icon}</div><div class="skin-name">${s.name}</div><div class="skin-price">${e?'✓ EQUIPPED':o?'OWNED':s.price+' 🪙'}</div><div class="skin-mult">×${s.mult}</div>`;d.onclick=()=>this.click(s);g.appendChild(d);}
+    },
+    click(s){
+        const o=Save.data.skins.includes(s.id),e=Save.data.equipped===s.id;
+        if(e){UI.toast(`${s.icon} equipped`,'warning');return;}
+        if(o){Save.equipSkin(s.id);UI.toast(`${s.icon} equipped!`,'success');Audio.click();this.render();return;}
+        if(Save.spendCoins(s.price)){Save.unlockSkin(s.id);Save.equipSkin(s.id);UI.toast(`🎉 Bought ${s.name}!`,'success');Audio.click();Particles.celebration(200,300);this.render();AchMgr.check();}
+        else{UI.toast(`❌ Need ${s.price} coins!`,'error');}
+    }
+};
+const Settings={toggle(k){Save.data.settings[k]=!Save.data.settings[k];Save.save();Save.refreshSettingsUI();Audio.click();}};
+
+const CoinTypes={
+    normal:{id:'normal',c1:'#fff4a3',c2:'#ffd93d',c3:'#c98a1a',v:1,s:12,sym:'$',w:70},
+    rare:{id:'rare',c1:'#e0b0ff',c2:'#c77dff',c3:'#7b2cbf',v:5,s:14,sym:'★',w:25},
+    mega:{id:'mega',c1:'#ff9999',c2:'#ff4444',c3:'#aa0000',v:25,s:16,sym:'♦',w:5}
+};
+function pickCoin(){const t=Object.values(CoinTypes).reduce((s,c)=>s+c.w,0);let r=Math.random()*t;for(const k in CoinTypes){r-=CoinTypes[k].w;if(r<=0)return CoinTypes[k];}return CoinTypes.normal;}
+
+/* =====================================================================
+   MAIN GAME ENGINE
+   ===================================================================== */
+const Game={
+    canvas:null,ctx:null,W:400,H:600,
+    state:'menu',mode:'classic',
+    score:0,runCoins:0,totalFlaps:0,pipesPassed:0,
+    continueUsed:false,coinsDoubled:false,
+    flash:0,shake:0,time:0,groundX:0,pausedByPopup:false,
+    bird:{x:120,y:300,vy:0,r:14,rot:0,wing:0,alive:true,invUntil:0},
+    pipes:[],coins:[],clouds:[],boxes:[],
+    GRAV:0.45,FLAP:-7.5,PW:60,GAP:150,PS:2.2,pt:0,
+
+    init(){
+        this.canvas=document.getElementById('game');this.ctx=this.canvas.getContext('2d');
+        Save.init();Audio.init();PrivacyPolicy.init();
+        this.clouds=[];for(let i=0;i<5;i++)this.clouds.push({x:Math.random()*this.W,y:40+Math.random()*180,s:0.6+Math.random()*0.8,sp:0.2+Math.random()*0.3,o:0.6+Math.random()*0.3});
+        this.setupResponsive();this.setupInput();
+        attachAdListeners();
+        UI.show('mainMenu');this.loop();
+    },
+    setupResponsive(){
+        const f=()=>{const c=document.getElementById('container');const r=this.W/this.H,mw=window.innerWidth*0.98,mh=window.innerHeight*0.95;let w=mw,h=mw/r;if(h>mh){h=mh;w=mh*r;}this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';c.style.width=w+'px';c.style.height=h+'px';};
+        window.addEventListener('resize',f);f();
+    },
+    setupInput(){
+        const p=()=>{Audio.resume();this.flap();};
+        window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();p();}});
+        this.canvas.addEventListener('mousedown',p);
+        this.canvas.addEventListener('touchstart',e=>{e.preventDefault();p();},{passive:false});
+    },
+    play(){this.mode='classic';this.start();},
+    start(){
+        this.score=0;this.runCoins=0;this.totalFlaps=0;this.pipesPassed=0;
+        this.continueUsed=false;this.coinsDoubled=false;
+        this.pipes=[];this.coins=[];this.boxes=[];Particles.clear();
+        const m=Modes[this.mode];this.PS=m?.id==='speed'?3.3:2.2;
+        this.bird={x:120,y:this.H/2,vy:0,r:14,rot:0,wing:0,alive:true,invUntil:0};
+        this.pt=0;this.state='ready';this.pausedByPopup=false;
+        UI.hide();
+    },
+    retry(){Audio.click();this.start();},
+    toMenu(){Audio.click();this.state='menu';UI.show('mainMenu');},
+    flap(){
+        if(this.pausedByPopup)return;
+        if(this.state==='menu'){this.start();return;}
+        if(this.state==='ready'){this.state='play';this.bird.vy=this.FLAP;Audio.flap();Particles.burst(this.bird.x,this.bird.y,{count:6,power:2,color:'#fff'});this.totalFlaps++;return;}
+        if(this.state==='play'&&this.bird.alive){this.bird.vy=this.FLAP;Audio.flap();Particles.burst(this.bird.x-8,this.bird.y+6,{count:5,power:2,color:'#fff'});this.totalFlaps++;}
+    },
+    revive(){
+        hideAdLoader();UI.hide();
+        this.continueUsed=true;this.bird.alive=true;this.bird.y=this.H/2;this.bird.vy=this.FLAP;this.bird.rot=0;
+        this.bird.invUntil=Date.now()+2000;
+        this.pipes=this.pipes.filter(p=>p.x>this.bird.x+100);
+        this.coins=this.coins.filter(c=>c.x>this.bird.x-20);
+        this.state='play';Audio.revive();Particles.celebration(this.bird.x,this.bird.y);
+    },
+    doubleCoinsReward(){
+        hideAdLoader();if(this.coinsDoubled||this.runCoins===0)return;
+        const bonus=this.runCoins;this.runCoins+=bonus;Save.addCoins(bonus);
+        this.coinsDoubled=true;Audio.revive();Particles.celebration(this.W/2,300);
+    },
+    spinWheel(){
+        hideAdLoader();
+        const prizes=[{a:25,l:'25'},{a:50,l:'50'},{a:100,l:'100'},{a:200,l:'200'},{a:500,l:'500!'},{a:1000,l:'1000!!'}];
+        const p=prizes[Math.floor(Math.random()*prizes.length)];
+        Save.addCoins(p.a);UI.toast(`🎉 Won ${p.l} coins!`,'success');
+        Audio.revive();Particles.celebration(this.W/2,300);this.toMenu();
+    },
+    spawnPipe(){
+        const min=60,max=this.H-120-this.GAP,top=min+Math.random()*(max-min);
+        this.pipes.push({x:this.W+20,top,passed:false});
+        const m=Modes[this.mode];
+        if(m?.id!=='survival'&&Math.random()<0.6){const cy=top+40+Math.random()*(this.GAP-80);const t=pickCoin();this.coins.push({x:this.W+20+this.PW/2,y:cy,r:t.s,type:t,collected:false,rot:0,bob:Math.random()*6.28});}
+        if(Math.random()<MysteryBox.spawnChance){this.boxes.push({x:this.W+20+this.PW/2,y:top+this.GAP/2+40,r:18,collected:false,rot:0,bob:0,glow:0});UI.toast('✨ Mystery Box!','mystery');Audio.mystery();}
+    },
+    collide(){
+        const b=this.bird;
+        if(b.y+b.r>this.H-90){b.y=this.H-90-b.r;this.die();return;}
+        if(b.y-b.r<0){b.y=b.r;b.vy=0;}
+        const m=Modes[this.mode];
+        if(m?.id!=='zen'){for(const p of this.pipes){if(b.x+b.r>p.x&&b.x-b.r<p.x+this.PW){if(b.y-b.r<p.top||b.y+b.r>p.top+this.GAP){if(Date.now()<b.invUntil)continue;this.die();return;}}}}
+        for(const c of this.coins){if(c.collected)continue;if(dist(b.x,b.y,c.x,c.y)<(b.r+c.r)*(b.r+c.r)){c.collected=true;const s=getSkin();const val=Math.round(c.type.v*s.mult);this.runCoins+=val;Save.addCoins(val);Audio.coin();Particles.burst(c.x,c.y,{count:12,power:3,color:c.type.id==='mega'?'#ff4444':c.type.id==='rare'?'#c77dff':'#ffd93d',shape:'star'});}}
+        for(const box of this.boxes){if(box.collected)continue;if(dist(b.x,b.y,box.x,box.y)<(b.r+box.r)*(b.r+box.r)){box.collected=true;Save.foundBox();Particles.mysteryBurst(box.x,box.y);Audio.boxOpen();MysteryBox.show(MysteryBox.getReward());}}
+    },
+    die(){
+        if(!this.bird.alive)return;
+        this.bird.alive=false;this.state='dying';this.flash=1;this.shake=15;
+        Audio.hit();setTimeout(()=>Audio.die(),100);
+        Particles.burst(this.bird.x,this.bird.y,{count:25,power:6,color:'#ff4444'});
+        if(Save.updateBest(this.score))UI.toast('🎉 New Best!','success');
+        Save.trackGame(this.score,this.runCoins,this.pipesPassed,this.totalFlaps);
+        setTimeout(()=>AchMgr.check(),500);
+        setTimeout(()=>{this.state='over';UI.refreshGameOver();UI.show('gameOverMenu');},1200);
+    },
+    update(){
+        if(window.gamePaused||this.pausedByPopup)return;
+        this.time=performance.now();Particles.update();
+        for(const c of this.clouds){c.x-=c.sp;if(c.x<-80){c.x=this.W+40;c.y=40+Math.random()*180;}}
+        if(this.flash>0)this.flash-=0.05;if(this.shake>0)this.shake-=0.5;
+        if(this.state==='menu'||this.state==='ready'){this.bird.y=this.H/2+Math.sin(this.time/250)*8;this.bird.rot=Math.sin(this.time/250)*0.1;this.bird.wing=(Math.sin(this.time/80)+1)/2;}
+        if(this.state==='play'){
+            this.bird.vy+=this.GRAV;if(this.bird.vy>10)this.bird.vy=10;this.bird.y+=this.bird.vy;
+            this.bird.rot=clamp(this.bird.vy/10,-0.5,1.3);this.bird.wing=this.bird.vy<0?1:(Math.sin(this.time/100)+1)/2;
+            const m=Modes[this.mode];if(m?.id!=='zen'){this.pt++;if(this.pt>=95){this.spawnPipe();this.pt=0;}}
+            for(const p of this.pipes)p.x-=this.PS;
+            for(const c of this.coins){c.x-=this.PS;c.rot+=0.15;c.bob+=0.1;}
+            for(const b of this.boxes){b.x-=this.PS;b.rot+=0.08;b.bob+=0.1;b.glow=(Math.sin(b.bob)+1)/2;}
+            this.pipes=this.pipes.filter(p=>p.x+this.PW>-10);
+            this.coins=this.coins.filter(c=>c.x>-30&&!c.collected);
+            this.boxes=this.boxes.filter(b=>b.x>-50&&!b.collected);
+            for(const p of this.pipes){if(!p.passed&&p.x+this.PW<this.bird.x){p.passed=true;this.score++;this.pipesPassed++;Audio.score();Particles.burst(this.bird.x,this.bird.y-20,{count:10,power:3,color:'#ffdd55',shape:'star'});}}
+            this.groundX=(this.groundX-this.PS)%24;this.collide();
+        }
+        if(this.state==='dying'){if(this.bird.y+this.bird.r<this.H-90){this.bird.vy+=this.GRAV;this.bird.y+=this.bird.vy;this.bird.rot=Math.min(1.5,this.bird.rot+0.08);}else this.bird.y=this.H-90-this.bird.r;}
+    },
+    draw(){
+        const c=this.ctx;c.save();
+        if(this.shake>0)c.translate((Math.random()-0.5)*this.shake,(Math.random()-0.5)*this.shake);
+        const night=Modes[this.mode]?.id==='night';
+        const sky=c.createLinearGradient(0,0,0,this.H-90);sky.addColorStop(0,night?'#0a0a2a':'#4ec0ca');sky.addColorStop(1,night?'#2a2a3a':'#ded895');
+        c.fillStyle=sky;c.fillRect(0,0,this.W,this.H);
+        if(!night){const sg=c.createRadialGradient(this.W-70,80,10,this.W-70,80,60);sg.addColorStop(0,'rgba(255,240,180,0.9)');sg.addColorStop(1,'rgba(255,240,180,0)');c.fillStyle=sg;c.fillRect(this.W-130,20,120,120);}
+        else{c.fillStyle='#fff';c.beginPath();c.arc(this.W-60,80,25,0,6.28);c.fill();c.fillStyle='#0a0a2a';c.beginPath();c.arc(this.W-70,75,22,0,6.28);c.fill();for(let i=0;i<20;i++){c.globalAlpha=Math.sin(this.time*0.003+i)*0.3+0.7;c.beginPath();c.arc((i*73)%this.W,(i*37)%200,1.5,0,6.28);c.fill();}c.globalAlpha=1;}
+        for(const cl of this.clouds){c.save();c.translate(cl.x,cl.y);c.scale(cl.s,cl.s);c.fillStyle=night?`rgba(150,150,180,${cl.o*0.5})`:`rgba(255,255,255,${cl.o})`;c.beginPath();c.arc(0,0,18,0,6.28);c.arc(20,-5,22,0,6.28);c.arc(42,0,18,0,6.28);c.arc(25,10,18,0,6.28);c.fill();c.restore();}
+        for(const p of this.pipes){const g=c.createLinearGradient(p.x,0,p.x+this.PW,0);g.addColorStop(0,'#5a9b2f');g.addColorStop(0.5,'#a8e65c');g.addColorStop(1,'#3d7a1e');c.fillStyle=g;c.fillRect(p.x,0,this.PW,p.top-26);c.fillRect(p.x-6,p.top-26,this.PW+12,26);const bY=p.top+this.GAP;c.fillRect(p.x,bY+26,this.PW,this.H-90-bY-26);c.fillRect(p.x-6,bY,this.PW+12,26);c.strokeStyle='#2d5a14';c.lineWidth=2;c.strokeRect(p.x,0,this.PW,p.top-26);c.strokeRect(p.x,bY+26,this.PW,this.H-90-bY-26);}
+        for(const co of this.coins){if(co.collected)continue;c.save();c.translate(co.x,co.y+Math.sin(co.bob)*3);const sx=Math.abs(Math.cos(co.rot));c.scale(Math.max(0.15,sx),1);const cols=co.type.id==='mega'?['#ff9999','#ff4444','#aa0000']:co.type.id==='rare'?['#e0b0ff','#c77dff','#7b2cbf']:['#fff4a3','#ffd93d','#c98a1a'];const gc=c.createRadialGradient(-3,-3,1,0,0,co.r);gc.addColorStop(0,cols[0]);gc.addColorStop(0.5,cols[1]);gc.addColorStop(1,cols[2]);c.fillStyle=gc;c.beginPath();c.arc(0,0,co.r,0,6.28);c.fill();c.strokeStyle=cols[2];c.lineWidth=1.5;c.stroke();if(sx>0.5){c.fillStyle=cols[2];c.font=`bold ${co.r}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(co.type.sym,0,1);}c.restore();}
+        for(const b of this.boxes){if(b.collected)continue;c.save();c.translate(b.x,b.y+Math.sin(b.bob)*4);c.shadowBlur=20+b.glow*15;c.shadowColor='#ffd93d';const bg=c.createLinearGradient(0,-b.r,0,b.r);bg.addColorStop(0,'#ffd93d');bg.addColorStop(0.5,'#ffaa00');bg.addColorStop(1,'#cc7700');c.fillStyle=bg;c.beginPath();c.roundRect(-b.r,-b.r*0.7,b.r*2,b.r*1.4,4);c.fill();c.shadowBlur=0;c.strokeStyle='#8b4513';c.lineWidth=2;c.beginPath();c.moveTo(-b.r,0);c.lineTo(b.r,0);c.stroke();c.fillStyle='#ffcc00';c.beginPath();c.arc(0,0,b.r*0.25,0,Math.PI*2);c.fill();c.strokeStyle='#8b4513';c.lineWidth=1.5;c.stroke();c.fillStyle='#8b4513';c.font=`bold ${b.r*0.6}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('?',0,1);c.strokeStyle='#8b4513';c.lineWidth=2;c.beginPath();c.roundRect(-b.r,-b.r*0.7,b.r*2,b.r*1.4,4);c.stroke();c.fillStyle='#fff';for(let i=0;i<4;i++){const a=(b.rot+i*Math.PI/2);c.beginPath();c.arc(Math.cos(a)*(b.r+8),Math.sin(a)*(b.r+8),2+Math.sin(b.bob+i),0,Math.PI*2);c.fill();}c.restore();}
+        const gy=this.H-90;const gg=c.createLinearGradient(0,gy,0,this.H);gg.addColorStop(0,'#ded895');gg.addColorStop(1,'#8b6f3a');c.fillStyle=gg;c.fillRect(0,gy,this.W,90);c.fillStyle='#73bf2e';c.fillRect(0,gy,this.W,12);c.fillStyle='#5aa020';c.fillRect(0,gy+12,this.W,4);
+        Particles.draw(c);
+        c.save();c.translate(this.bird.x,this.bird.y);c.rotate(this.bird.rot);const sk=getSkin();
+        if(sk.special==='ghost')c.globalAlpha=0.6;if(Date.now()<this.bird.invUntil)c.globalAlpha=0.5+Math.sin(Date.now()*0.03)*0.3;
+        const bg=c.createRadialGradient(-3,-3,2,0,0,16);bg.addColorStop(0,sk.c.bl);bg.addColorStop(0.6,sk.c.b);bg.addColorStop(1,sk.c.bd);
+        c.fillStyle=bg;c.beginPath();c.arc(0,0,this.bird.r,0,6.28);c.fill();c.strokeStyle=sk.c.bd;c.lineWidth=1.5;c.stroke();
+        if(sk.special==='rainbow'){const h=(Date.now()*0.1)%360;c.fillStyle=`hsla(${h},80%,60%,0.3)`;c.beginPath();c.arc(0,0,this.bird.r,0,6.28);c.fill();}
+        c.fillStyle='#fff8d6';c.beginPath();c.ellipse(-2,4,8,6,0,0,6.28);c.fill();
+        const wy=-2+this.bird.wing*-4;c.fillStyle=sk.c.w;c.beginPath();c.ellipse(-4,wy,8,5,-0.3,0,6.28);c.fill();c.strokeStyle=sk.c.bd;c.stroke();
+        c.fillStyle='#fff';c.beginPath();c.arc(6,-4,4.5,0,6.28);c.fill();c.strokeStyle='#333';c.stroke();
+        c.fillStyle='#222';c.beginPath();c.arc(7.5,-4,2.2,0,6.28);c.fill();
+        c.fillStyle='#fff';c.beginPath();c.arc(8,-4.5,0.8,0,6.28);c.fill();
+        c.fillStyle=sk.c.be;c.beginPath();c.moveTo(10,-1);c.lineTo(20,0);c.lineTo(10,4);c.closePath();c.fill();
+        if(sk.special==='dragon'){c.fillStyle='#cc4400';c.beginPath();c.moveTo(-3,-this.bird.r);c.lineTo(-1,-this.bird.r-6);c.lineTo(1,-this.bird.r);c.closePath();c.fill();c.beginPath();c.moveTo(3,-this.bird.r);c.lineTo(5,-this.bird.r-6);c.lineTo(7,-this.bird.r);c.closePath();c.fill();}
+        if(sk.special==='glow'){c.shadowBlur=15;c.shadowColor=sk.c.b;c.strokeStyle=sk.c.b;c.lineWidth=2;c.beginPath();c.arc(0,0,this.bird.r+3,0,6.28);c.stroke();c.shadowBlur=0;}
+        c.restore();
+        if(this.flash>0){c.fillStyle=`rgba(255,255,255,${this.flash})`;c.fillRect(0,0,this.W,this.H);}
+        c.restore();
+        if(this.state==='play'){c.font='bold 52px Trebuchet MS';c.textAlign='center';c.textBaseline='middle';c.lineWidth=5;c.strokeStyle='#000';c.strokeText(String(this.score),this.W/2,70);c.fillStyle='#fff';c.fillText(String(this.score),this.W/2,70);const cg=c.createRadialGradient(33,38,1,35,40,12);cg.addColorStop(0,'#fff4a3');cg.addColorStop(0.5,'#ffd93d');cg.addColorStop(1,'#c98a1a');c.fillStyle=cg;c.beginPath();c.arc(35,40,12,0,6.28);c.fill();c.strokeStyle='#8a5a1a';c.lineWidth=1.5;c.stroke();c.fillStyle='#8a5a1a';c.font='bold 12px sans-serif';c.fillText('$',35,41);c.font='bold 22px Trebuchet MS';c.textAlign='left';c.lineWidth=3;c.strokeStyle='#000';c.strokeText(String(this.runCoins),55,40);c.fillStyle='#ffd93d';c.fillText(String(this.runCoins),55,40);const mode=Modes[this.mode];if(mode&&this.mode!=='classic'){c.font='bold 14px Trebuchet MS';c.textAlign='center';c.lineWidth=2;c.strokeText(mode.icon+' '+mode.name,this.W/2,30);c.fillStyle='#fff';c.fillText(mode.icon+' '+mode.name,this.W/2,30);}}
+        else if(this.state==='ready'){c.font='bold 36px Trebuchet MS';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#000';c.strokeText('GET READY!',this.W/2,120);c.fillStyle='#fff';c.fillText('GET READY!',this.W/2,120);c.globalAlpha=0.5+Math.sin(this.time/250)*0.5;c.font='bold 20px Trebuchet MS';c.lineWidth=3;c.strokeText('TAP TO FLAP',this.W/2,this.H-180);c.fillStyle='#fff';c.fillText('TAP TO FLAP',this.W/2,this.H-180);c.globalAlpha=1;}
+        else if(this.state==='menu'){c.font='bold 42px Trebuchet MS';c.textAlign='center';c.lineWidth=6;c.strokeStyle='#8a5a1a';c.strokeText('FLAPPY BIRD',this.W/2,150);c.fillStyle='#ffd93d';c.fillText('FLAPPY BIRD',this.W/2,150);c.font='bold 22px Trebuchet MS';c.lineWidth=4;c.strokeStyle='#8a5a1a';c.strokeText('ULTIMATE',this.W/2,190);c.fillStyle='#fff';c.fillText('ULTIMATE',this.W/2,190);c.font='bold 14px Trebuchet MS';c.fillStyle='#ff00ff';c.lineWidth=2;c.strokeStyle='#000';c.strokeText('🎁 Find rare Mystery Boxes!',this.W/2,this.H-140);c.fillText('🎁 Find rare Mystery Boxes!',this.W/2,this.H-140);}
+    },
+    loop(){if(this.state!=='menu'&&this.state!=='over')this.update();this.draw();requestAnimationFrame(()=>this.loop());}
+};
+
+/* =====================================================================
+   INIT
+   ===================================================================== */
+window.addEventListener('DOMContentLoaded', () => Game.init());
+document.addEventListener('visibilitychange', () => { if (document.hidden && Game.state === 'play') Game.pausedByPopup = true; });
+
+// Expose gdsdk.openConsole for browser console testing
+window.openGDConsole = openGDConsole;
+
+window.debug = {
+    addCoins: n => Save.addCoins(n),
+    unlockAll: () => { Object.keys(Skins).forEach(id => Save.unlockSkin(id)); UI.toast('All skins!', 'success'); },
+    spawnBox: () => { Game.boxes.push({ x: Game.W + 20, y: 200 + Math.random() * 200, r: 18, collected: false, rot: 0, bob: 0, glow: 0 }); UI.toast('Box spawned!', 'mystery'); },
+    reset: () => Save.reset(),
+    openConsole: openGDConsole,
+    showAd: showInterstitialAd
+};
+
+console.log('%c🐦 Flappy Bird Ultimate - GD SDK v3', 'font-size:16px; color:#ffd93d;');
+console.log('%cGame ID: 49258a0e497c42b5b5d87887f24d27a6', 'color:#888;');
+console.log('%cPrefix: awesome__', 'color:#ff00ff;');
+console.log('%cCommands: debug.openConsole() | debug.showAd() | debug.addCoins(1000)', 'color:#66dd66;');
+</script>
+</body>
+</html>
